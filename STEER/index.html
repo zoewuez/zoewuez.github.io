@@ -828,6 +828,9 @@
   <figure class="gif-figure">
     <video src="../images/steer_vs_tsr_flow.mp4" autoplay muted loop playsinline aria-label="Animation comparing STEER with No Swaps"></video>
   </figure>
+  <figure class="gif-figure" style="margin-top: 24px;">
+    <img src="../images/toy_main.png" loading="lazy" alt="Toy 40-mode Gaussian mixture: STEER covers all 40 modes (TV 0.162) while CREPE, SMC, FKC and TSR miss modes; panels b to e show STEER has lower TV distance across diffusion time, score error, and NFE with exact or estimated energy">
+  </figure>
 
 </div>
 </div>
@@ -901,8 +904,8 @@
   <div class="protein-row">
   <div class="plot-card protein-card">
     <h3>Fidelity vs. designability</h3>
-    <p class="plot-sub">FID vs. designability across &lambda;, with linear trendlines; down and right is better.</p>
-    <svg id="protein-plot" viewBox="0 0 470 400" role="img" aria-label="FID versus designability for No Swaps and STEER on protein backbone generation"></svg>
+    <p class="plot-sub">FoldingDiff, STEER with 4 replicas vs. a single chain at the same NFE; down and right is better.</p>
+    <svg id="protein-plot" viewBox="0 0 470 400" role="img" aria-label="ProtFID versus designability for No Swaps and STEER on FoldingDiff protein backbone generation"></svg>
     <div class="plot-legend">
       <span><i class="dash" style="border-color:#9a9a9a"></i>No Swaps</span>
       <span><i style="border-color:var(--red)"></i>STEER</span>
@@ -1375,22 +1378,25 @@
   drawSD();
 
   /* ---------------- Protein backbone generation: FID vs. designability ---------------- */
-  // Designability = % of 780 samples passing the scTM cutoff; FID shown in units of 10^6.
+  // FoldingDiff, STEER with 4 replicas vs. a single chain at the same NFE. Values are means
+  // with error bars (designability in %, ProtFID in units of 10^6), ordered λ 0.5 -> 0.9.
   var P_LAMBDAS = [0.5, 0.6, 0.7, 0.8, 0.9];
   var pColor = function (l) { return lerpHex('#4a6d9c', '#b5524a', (l - 0.5) / 0.4); };
   var PROT = {
-    tsr:   { pass: [333, 320, 285, 256, 219], fid: [5233097.0, 4955688.0, 4807765.5, 4609404.5, 4667145.5] },
-    steer: { pass: [336, 282, 254, 249, 241], fid: [4956776.5, 4724687.0, 4740686.0, 4676160.0, 4789692.0] }
+    tsr:   { des: [36.316, 33.895, 31.614, 28.175, 23.965], desErr: [0.487, 0.667, 0.648, 0.644, 0.307],
+             fid: [5.0938, 4.8852, 4.7295, 4.5783, 4.5225], fidErr: [0.0247, 0.0286, 0.0170, 0.0153, 0.0290] },
+    steer: { des: [44.947, 40.772, 36.702, 32.947, 27.298], desErr: [0.462, 1.471, 1.698, 1.425, 1.183],
+             fid: [5.3613, 5.1393, 4.8934, 4.6645, 4.4634], fidErr: [0.0497, 0.0432, 0.0594, 0.0397, 0.0283] }
   };
   var pr = axes(document.getElementById('protein-plot'), {
     W: 470, H: 400, L: 60,
-    x: [26, 46], y: [4.5, 5.3],
-    xt: [26, 30, 34, 38, 42, 46], yt: [4.5, 4.6, 4.7, 4.8, 4.9, 5.0, 5.1, 5.2, 5.3],
+    x: [22, 47], y: [4.4, 5.45],
+    xt: [25, 30, 35, 40, 45], yt: [4.4, 4.6, 4.8, 5.0, 5.2, 5.4],
     xf: function (v) { return v + '%'; }, yf: function (v) { return v.toFixed(1); },
-    xl: 'Designability (\u2191 better)', yl: 'FID \u00d7 10\u2076 (\u2193 better)'
+    xl: 'Designability (\u2191 better)', yl: 'ProtFID \u00d7 10\u2076 (\u2193 better)'
   });
   var prPts = function (m) {
-    return PROT[m].pass.map(function (n, i) { return [pr.sx(n / 780 * 100), pr.sy(PROT[m].fid[i] / 1e6)]; });
+    return PROT[m].des.map(function (d, i) { return [pr.sx(d), pr.sy(PROT[m].fid[i])]; });
   };
   document.getElementById('protein-lambda-legend').innerHTML = P_LAMBDAS.map(function (l) {
     return '<i class="dot" style="background:' + pColor(l) + '"></i>';
@@ -1399,33 +1405,35 @@
   (function () {
     var g = pr.layer;
     var tip = function (name, m, k) {
-      return name + ', \u03bb ' + P_LAMBDAS[k].toFixed(1) + ': designability ' +
-        (PROT[m].pass[k] / 780 * 100).toFixed(1) + '%, FID ' + (PROT[m].fid[k] / 1e6).toFixed(3) + '\u00d710\u2076';
+      var d = PROT[m];
+      return name + ', \u03bb ' + P_LAMBDAS[k].toFixed(1) + ': designability ' + d.des[k].toFixed(1) +
+        '% \u00b1 ' + d.desErr[k].toFixed(1) + ', ProtFID ' + d.fid[k].toFixed(3) + ' \u00b1 ' + d.fidErr[k].toFixed(3) + '\u00d710\u2076';
     };
-    // Least-squares trendline of FID on designability, spanning the whole plot (clipped to the y range).
-    function trend(m) {
-      var xs = PROT[m].pass.map(function (n) { return n / 780 * 100; });
-      var ys = PROT[m].fid.map(function (f) { return f / 1e6; });
-      var n = xs.length, mx = 0, my = 0, sxy = 0, sxx = 0;
-      xs.forEach(function (x, i) { mx += x / n; my += ys[i] / n; });
-      xs.forEach(function (x, i) { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) * (x - mx); });
-      var b = sxy / sxx, a = my - b * mx;
-      var X0 = 26, X1 = 46, Y0 = 4.5, Y1 = 5.3;
-      var clip = function (x) {
-        var y = a + b * x;
-        if (y < Y0) x = (Y0 - a) / b; else if (y > Y1) x = (Y1 - a) / b;
-        return [pr.sx(x), pr.sy(a + b * x)];
-      };
-      return [clip(X0), clip(X1)];
+    function errBars(m, color) {
+      var d = PROT[m], cap = 3;
+      d.des.forEach(function (x, k) {
+        var y = d.fid[k], cx = pr.sx(x), cy = pr.sy(y);
+        var x0 = pr.sx(x - d.desErr[k]), x1 = pr.sx(x + d.desErr[k]);
+        var y0 = pr.sy(y - d.fidErr[k]), y1 = pr.sy(y + d.fidErr[k]);
+        var a = { stroke: typeof color === 'function' ? color(P_LAMBDAS[k]) : color, 'stroke-width': 1.2, opacity: 0.8 };
+        path(g, [[x0, cy], [x1, cy]], Object.assign({}, a));
+        path(g, [[cx, y0], [cx, y1]], Object.assign({}, a));
+        path(g, [[x0, cy - cap], [x0, cy + cap]], Object.assign({}, a));
+        path(g, [[x1, cy - cap], [x1, cy + cap]], Object.assign({}, a));
+        path(g, [[cx - cap, y0], [cx + cap, y0]], Object.assign({}, a));
+        path(g, [[cx - cap, y1], [cx + cap, y1]], Object.assign({}, a));
+      });
     }
     var base = prPts('tsr');
-    path(g, trend('tsr'), { stroke: GRAY, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    path(g, base, { stroke: GRAY, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    errBars('tsr', GRAY);
     base.forEach(function (p, k) {
       var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 5, fill: '#d6d6d6', stroke: GRAY, 'stroke-width': 1 });
       el(c, 'title', {}, tip('No Swaps', 'tsr', k));
     });
     var pts = prPts('steer');
-    path(g, trend('steer'), { stroke: '#b5524a', 'stroke-width': 3.5 });
+    path(g, pts, { stroke: '#b5524a', 'stroke-width': 3.5 });
+    errBars('steer', pColor);
     pts.forEach(function (p, k) {
       var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6, fill: pColor(P_LAMBDAS[k]), stroke: '#0b0b0b', 'stroke-width': 1 });
       el(c, 'title', {}, tip('STEER', 'steer', k));
