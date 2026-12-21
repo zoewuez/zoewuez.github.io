@@ -638,6 +638,15 @@
 
   /* ---------- Single prompt: one prompt, No Swaps vs. Swaps samples ---------- */
   .section-intro.prompt-intro { margin: 28px 0 14px; }
+  .prompt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .prompt-tab {
+    background: none; border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 14px; font: inherit; color: var(--muted); cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+  .prompt-tab:hover { color: var(--blue); border-color: var(--blue); }
+  .prompt-tab.active { color: #fff; background: var(--blue); border-color: var(--blue); }
+  .sd-grid.prompt-grid[hidden] { display: none; }
   .sd-grid.prompt-grid { grid-template-columns: 20px repeat(4, 1fr); }
   .prompt-line { margin: 0 0 12px; font-size: 18px; color: var(--text); }
   .prompt-line span {
@@ -904,8 +913,16 @@
     more fine-grained detail, and fewer artifacts than sampling without swaps.
   </p>
   <div class="plot-card prompt-card">
-    <p class="prompt-line"><span>Prompt</span>&ldquo;A man riding a bicycle past a train.&rdquo;</p>
-    <div class="sd-grid prompt-grid" id="prompt-grid">
+    <div class="prompt-line" role="tablist" aria-label="Choose a prompt">
+      <span>Prompt</span>
+      <button type="button" class="prompt-tab active" role="tab" aria-selected="true" aria-controls="prompt-grid-train" data-grid="prompt-grid-train">&ldquo;A man riding a bicycle past a train.&rdquo;</button>
+      <button type="button" class="prompt-tab" role="tab" aria-selected="false" aria-controls="prompt-grid-teddy_duck" data-grid="prompt-grid-teddy_duck">&ldquo;Teddy bear and ornamental duck sitting on a wooden deck.&rdquo;</button>
+    </div>
+    <div class="sd-grid prompt-grid" id="prompt-grid-train" role="tabpanel">
+      <div class="sd-label">No Swaps</div>
+      <div class="sd-label steer">Swaps</div>
+    </div>
+    <div class="sd-grid prompt-grid" id="prompt-grid-teddy_duck" role="tabpanel" hidden>
       <div class="sd-label">No Swaps</div>
       <div class="sd-label steer">Swaps</div>
     </div>
@@ -1219,32 +1236,49 @@
   render();
 
   // Single prompt: No Swaps / Swaps samples for one prompt across seeds.
-  (function () {
-    var PROMPT = 'A man riding a bicycle past a train.';
-    var SEEDS = {
+  // Images live in images/flux_single_prompt{,_web}/<dir>/<method>/.
+  [
+    { dir: 'train', prompt: 'A man riding a bicycle past a train.', seeds: {
       tsr:   ['seed_4', 'seed_9', 'seed_21', 'seed_29'],
-      steer: ['seed_2', 'seed_18', 'seed_25', 'seed_28']
-    };
-    var pg = document.getElementById('prompt-grid');
+      steer: ['seed_2', 'seed_18', 'seed_25', 'seed_28'] } },
+    { dir: 'teddy_duck', prompt: 'Teddy bear and ornamental duck sitting on a wooden deck.', seeds: {
+      tsr:   ['seed_0', 'seed_50', 'seed_100', 'seed_200'],
+      steer: ['seed_0', 'seed_50', 'seed_100', 'seed_200'] } }
+  ].forEach(function (P) {
+    var PROMPT = P.prompt, SEEDS = P.seeds;
+    var pg = document.getElementById('prompt-grid-' + P.dir);
     [{ method: 'tsr', label: 'No Swaps', after: pg.children[0] },
      { method: 'steer', label: 'Swaps', after: pg.children[1] }].forEach(function (r) {
       var ref = r.after.nextSibling;
       SEEDS[r.method].forEach(function (s) {
         var a = document.createElement('a');
-        a.href = '../images/flux_single_prompt/' + r.method + '/' + s + '.png';
+        a.href = '../images/flux_single_prompt/' + P.dir + '/' + r.method + '/' + s + '.png';
         a.target = '_blank';
         a.rel = 'noopener';
         a.title = 'Open full resolution';
         if (r.method === 'steer') a.className = 'steer';
         var img = document.createElement('img');
-        img.src = '../images/flux_single_prompt_web/' + r.method + '/' + s + '.jpg';
+        img.src = '../images/flux_single_prompt_web/' + P.dir + '/' + r.method + '/' + s + '.jpg';
         img.alt = r.label + ' sample, ' + s.replace('_', ' ') + ': ' + PROMPT;
         img.loading = 'lazy';
         a.appendChild(img);
         pg.insertBefore(a, ref);
       });
     });
-  })();
+  });
+
+  // Prompt tabs: show one prompt's samples at a time.
+  var tabs = document.querySelectorAll('.prompt-tab');
+  Array.prototype.forEach.call(tabs, function (t) {
+    t.addEventListener('click', function () {
+      Array.prototype.forEach.call(tabs, function (o) {
+        var on = o === t;
+        o.classList.toggle('active', on);
+        o.setAttribute('aria-selected', on ? 'true' : 'false');
+        document.getElementById(o.dataset.grid).hidden = !on;
+      });
+    });
+  });
 </script>
 
 <script>
