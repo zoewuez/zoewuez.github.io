@@ -373,11 +373,16 @@
   .plot-legend i { display: inline-block; width: 18px; height: 0; border-top: 3px solid; }
   .plot-legend i.dot { width: 10px; height: 10px; border: 1px solid #0b0b0b; border-radius: 50%; }
   .plot-legend i.dash { border-top-style: dashed; }
-  .rep-control { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 10px; margin-top: auto; padding-top: 12px; }
-  .rep-label { font-size: 14px; font-weight: 700; white-space: nowrap; }
-  .ticks.rep-buttons { justify-content: center; gap: 4px; }
-  .ticks.rep-buttons button { border: 1px solid var(--border); min-width: 38px; }
-  .ticks.rep-buttons button.active { border-color: var(--red); background: var(--red); }
+  /* Palette of the revised paper figures: baseline rose, STEER dark, λ blue -> mauve -> red. */
+  .sd-layout, .protein-row {
+    --blue: #6e93c4;
+    --mauve: #9e819e;
+    --red: #cf6f78;
+    --tsr: #c98686;
+    --steer: #3a3a3a;
+    --grad: linear-gradient(90deg, var(--blue), var(--mauve) 50%, var(--red));
+  }
+  .plot-img { display: block; width: 100%; height: auto; margin: auto 0; }
   .plot-hint { margin: auto 0 0; padding-top: 10px; font-size: 13px; color: var(--muted); text-align: center; }
   .plot-card svg .curve { cursor: pointer; transition: opacity 0.25s ease; }
   .plot-card svg .curve:focus { outline: none; }
@@ -877,17 +882,8 @@
   <div class="sd-layout">
     <div class="plot-card">
       <h3>Fidelity vs. prompt alignment</h3>
-      <p class="plot-sub">FID vs. CLIP score across &lambda;; down and right is better. Pick a replica count below (or click a curve) to highlight it.</p>
-      <svg id="sd-plot" viewBox="0 0 420 445" role="img" aria-label="FID versus CLIP score for No Swaps and STEER"></svg>
-      <div class="plot-legend">
-        <span><i class="dash" style="border-color:#9a9a9a"></i>No Swaps</span>
-        <span><i style="border-color:var(--red)"></i>STEER</span>
-        <span id="sd-lambda-legend"></span>
-      </div>
-      <div class="rep-control">
-        <span class="rep-label">STEER replicas</span>
-        <div class="ticks rep-buttons" id="sd-reps" role="group" aria-label="Highlight STEER curve by number of replicas"></div>
-      </div>
+      <p class="plot-sub">FLUX.1-dev, STEER with 4 replicas vs. a single chain across &lambda;; down and right is better.</p>
+      <img class="plot-img" src="../images/flux_clip_fid.png" loading="lazy" alt="FID versus CLIP score on FLUX.1-dev: STEER with 4 replicas reaches higher CLIP score and lower FID than the single-chain baseline at lambda 0.90, 0.95 and 1.05">
     </div>
 
     <div class="plot-card sample-card">
@@ -941,8 +937,8 @@
     <p class="plot-sub">FoldingDiff, STEER with 4 replicas vs. a single chain at the same NFE; down and right is better.</p>
     <svg id="protein-plot" viewBox="0 0 470 400" role="img" aria-label="ProtFID versus designability for No Swaps and STEER on FoldingDiff protein backbone generation"></svg>
     <div class="plot-legend">
-      <span><i class="dash" style="border-color:#9a9a9a"></i>No Swaps</span>
-      <span><i style="border-color:var(--red)"></i>STEER</span>
+      <span><i class="dash" style="border-color:var(--tsr)"></i>No Swaps</span>
+      <span><i style="border-color:var(--steer)"></i>STEER</span>
       <span id="protein-lambda-legend"></span>
     </div>
   </div>
@@ -952,8 +948,8 @@
     <p class="scaling-stat"><strong>44.2%</strong> vs. 35.9% designable overall <span>(+8.3 pts)</span></p>
     <svg id="scaling-plot" viewBox="0 0 470 400" role="img" aria-label="Designable success rate by protein length for No Swaps and STEER; the number of STEER replicas grows from 4 to 10 with length"></svg>
     <div class="plot-legend">
-      <span><i class="dash" style="border-color:#9a9a9a"></i>No Swaps</span>
-      <span><i style="border-color:var(--red)"></i>STEER</span>
+      <span><i class="dash" style="border-color:var(--tsr)"></i>No Swaps</span>
+      <span><i style="border-color:var(--steer)"></i>STEER</span>
     </div>
   </div>
   </div>
@@ -1329,110 +1325,13 @@
     return 'rgb(' + pa.map(function (v, i) { return Math.round(v + (pb[i] - v) * t); }).join(',') + ')';
   }
 
-  /* ---------------- Images: slider over number of replicas ---------------- */
-  var LAMBDAS = [0.95, 0.98, 1.02, 1.05, 1.10];
-  var lamColor = function (l) { return lerpHex('#4a6d9c', '#b5524a', (l - 0.95) / 0.15); };
-  var SD = {
-    1: { fid: [28.7777, 27.5355, 26.1332, 25.4052, 25.0400], clip: [31.7595, 31.7754, 31.8234, 31.8905, 32.0687] },
-    2: { fid: [29.2921, 28.3221, 27.0750, 26.5571, 26.2556], clip: [31.6326, 31.6516, 31.7518, 31.8578, 32.1015] },
-    4: { fid: [27.1152, 26.0531, 25.1746, 24.8285, 25.0876], clip: [31.7575, 31.7858, 31.8601, 31.9497, 32.1579] },
-    6: { fid: [26.6256, 24.8160, 23.8856, 23.8553, 24.5237], clip: [31.8453, 31.8292, 31.9598, 32.1033, 32.2761] },
-    8: { fid: [27.2014, 25.5301, 25.0762, 25.0385, 25.6385], clip: [31.7221, 31.8156, 31.9822, 32.0724, 32.3045] }
-  };
-  var NREPS = [2, 4, 6, 8];
-
-  var sdSvg = document.getElementById('sd-plot');
-  var sd = axes(sdSvg, {
-    x: [31.55, 32.4], y: [23, 30],
-    xt: [31.6, 31.8, 32.0, 32.2, 32.4], yt: [23, 24, 25, 26, 27, 28, 29, 30],
-    xf: function (v) { return v.toFixed(1); }, yf: function (v) { return v; },
-    xl: 'CLIP score (\u2191 better)', yl: 'FID (\u2193 better)'
-  });
-  var sdPts = function (n) {
-    return SD[n].clip.map(function (c, i) { return [sd.sx(c), sd.sy(SD[n].fid[i])]; });
-  };
-
-  document.getElementById('sd-lambda-legend').innerHTML = LAMBDAS.map(function (l) {
-    return '<i class="dot" style="background:' + lamColor(l) + '"></i>';
-  }).join('') + '&nbsp;&lambda; 0.95 &rarr; 1.10';
-
-  // Click a STEER curve to highlight it and fade the others; click it again to show all.
-  var selected = 4;
-  var repBox = document.getElementById('sd-reps');
-  [null].concat(NREPS).forEach(function (n) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = n === null ? 'All' : n;
-    b.addEventListener('click', function () { selected = n; drawSD(); });
-    repBox.appendChild(b);
-  });
-
-  function select(n) {
-    selected = selected === n ? null : n;
-    drawSD();
-  }
-
-  function drawSD() {
-    var g = sd.layer;
-    while (g.firstChild) g.removeChild(g.firstChild);
-    Array.prototype.forEach.call(repBox.children, function (b, j) {
-      var on = j === 0 ? selected === null : NREPS[j - 1] === selected;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', on);
-    });
-
-    // No Swaps baseline, always shown.
-    var base = sdPts(1);
-    path(g, base, { stroke: GRAY, 'stroke-width': 2, 'stroke-dasharray': '6 4' });
-    base.forEach(function (p, k) {
-      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 4.5, fill: '#d6d6d6', stroke: GRAY, 'stroke-width': 1 });
-      el(c, 'title', {}, 'No Swaps, \u03bb ' + LAMBDAS[k].toFixed(2) + ': CLIP ' + SD[1].clip[k].toFixed(2) + ', FID ' + SD[1].fid[k].toFixed(2));
-    });
-
-    // Draw the selected curve last so it sits on top.
-    var order = NREPS.filter(function (m) { return m !== selected; });
-    if (selected) order.push(selected);
-    order.forEach(function (n) {
-      var on = !selected || n === selected;
-      var pts = sdPts(n);
-      var cg = el(g, 'g', { class: 'curve', opacity: on ? 1 : 0.15, tabindex: 0, role: 'button',
-                            'aria-label': 'STEER with ' + n + ' replicas' });
-      cg.addEventListener('click', function () { select(n); });
-      cg.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n); }
-      });
-      // Wide transparent stroke so the thin line is easy to click.
-      path(cg, pts, { class: 'hit', stroke: 'transparent', 'stroke-width': 16 });
-      for (var k = 0; k < pts.length - 1; k++) {
-        path(cg, [pts[k], pts[k + 1]], { stroke: lamColor((LAMBDAS[k] + LAMBDAS[k + 1]) / 2),
-                                         'stroke-width': n === selected ? 3.5 : 2.5 });
-      }
-      pts.forEach(function (p, k) {
-        var c = el(cg, 'circle', { cx: p[0], cy: p[1], r: n === selected ? 6 : 4.5,
-                                   fill: lamColor(LAMBDAS[k]), stroke: '#0b0b0b', 'stroke-width': 1 });
-        el(c, 'title', {}, 'STEER (' + n + ' replicas), \u03bb ' + LAMBDAS[k].toFixed(2) + ': CLIP ' + SD[n].clip[k].toFixed(2) + ', FID ' + SD[n].fid[k].toFixed(2));
-      });
-      var last = pts[pts.length - 1];
-      el(cg, 'text', { class: 'curve-label', x: last[0] + 9, y: last[1] + 4.5 }, n);
-    });
-
-    // Ring the points at the temperature chosen on the samples slider.
-    var ringed = [base].concat(selected ? [sdPts(selected)] : []);
-    ringed.forEach(function (pts) {
-      var p = pts[lamIdx];
-      el(g, 'circle', { cx: p[0], cy: p[1], r: 11, fill: 'none', stroke: lamColor(LAMBDAS[lamIdx]),
-                        'stroke-width': 2.5, opacity: 0.6, 'pointer-events': 'none' });
-    });
-  }
-  var lamIdx = +document.getElementById('lambda').value;
-  document.addEventListener('lambdachange', function (e) { lamIdx = e.detail; drawSD(); });
-  drawSD();
-
   /* ---------------- Protein backbone generation: FID vs. designability ---------------- */
   // FoldingDiff, STEER with 4 replicas vs. a single chain at the same NFE. Values are means
   // with error bars (designability in %, ProtFID in units of 10^6), ordered λ 0.5 -> 0.9.
   var P_LAMBDAS = [0.5, 0.6, 0.7, 0.8, 0.9];
-  var pColor = function (l) { return lerpHex('#4a6d9c', '#b5524a', (l - 0.5) / 0.4); };
+  // Revised-figure palette (see .protein-row in the CSS): baseline rose, STEER dark, λ blue -> red.
+  var P_BASE = '#c98686', P_STEER = '#3a3a3a', P_BLUE = '#6e93c4', P_RED = '#cf6f78';
+  var pColor = function (l) { return lerpHex(P_BLUE, P_RED, (l - 0.5) / 0.4); };
   var PROT = {
     tsr:   { des: [36.316, 33.895, 31.614, 28.175, 23.965], desErr: [0.487, 0.667, 0.648, 0.644, 0.307],
              fid: [5.0938, 4.8852, 4.7295, 4.5783, 4.5225], fidErr: [0.0247, 0.0286, 0.0170, 0.0153, 0.0290] },
@@ -1476,14 +1375,17 @@
       });
     }
     var base = prPts('tsr');
-    path(g, base, { stroke: GRAY, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
-    errBars('tsr', GRAY);
+    path(g, base, { stroke: P_BASE, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    errBars('tsr', P_BASE);
     base.forEach(function (p, k) {
-      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 5, fill: '#d6d6d6', stroke: GRAY, 'stroke-width': 1 });
+      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 5, fill: P_BASE, stroke: '#fff', 'stroke-width': 1.2 });
       el(c, 'title', {}, tip('No Swaps', 'tsr', k));
     });
     var pts = prPts('steer');
-    path(g, pts, { stroke: '#b5524a', 'stroke-width': 3.5 });
+    // STEER line takes the λ colour of each segment, as in the paper figure.
+    for (var k = 0; k < pts.length - 1; k++) {
+      path(g, [pts[k], pts[k + 1]], { stroke: pColor((P_LAMBDAS[k] + P_LAMBDAS[k + 1]) / 2), 'stroke-width': 4 });
+    }
     errBars('steer', pColor);
     pts.forEach(function (p, k) {
       var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6, fill: pColor(P_LAMBDAS[k]), stroke: '#0b0b0b', 'stroke-width': 1 });
@@ -1526,20 +1428,20 @@
     var pts = SC.steer.map(function (k, i) { return [sc.sx(i), sc.sy(k / SC_N[i] * 100)]; });
     // Shade STEER's gain over No Swaps.
     el(g, 'path', { d: pts.concat(base.slice().reverse()).map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('') + 'Z',
-                    fill: '#b5524a', opacity: 0.12 });
-    path(g, base, { stroke: GRAY, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
-    path(g, pts, { stroke: '#b5524a', 'stroke-width': 3.5 });
+                    fill: P_STEER, opacity: 0.08 });
+    path(g, base, { stroke: P_BASE, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    path(g, pts, { stroke: P_STEER, 'stroke-width': 3.5 });
     var tip = function (name, m, i) {
       var ci = wilson(SC[m][i], SC_N[i]);
       return name + ', ' + SC_BINS[i] + ' residues, ' + SC_REPS[i] + ' replicas: ' + SC[m][i] + '/' + SC_N[i] +
         ' = ' + (SC[m][i] / SC_N[i] * 100).toFixed(1) + '% (95% CI ' + ci[0].toFixed(0) + '\u2013' + ci[1].toFixed(0) + '%)';
     };
     base.forEach(function (p, i) {
-      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 5, fill: '#d6d6d6', stroke: GRAY, 'stroke-width': 1 });
+      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 5, fill: P_BASE, stroke: '#fff', 'stroke-width': 1.2 });
       el(c, 'title', {}, tip('No Swaps', 'tsr', i));
     });
     pts.forEach(function (p, i) {
-      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6.5, fill: '#b5524a', stroke: '#fff', 'stroke-width': 1.5 });
+      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6.5, fill: P_STEER, stroke: '#fff', 'stroke-width': 1.5 });
       el(c, 'title', {}, tip('STEER', 'steer', i));
     });
     // Replica budget under each length bin: a red pill per bin, widening with the count, plus a row label.
