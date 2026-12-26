@@ -884,7 +884,7 @@
   <div class="sd-layout">
     <div class="plot-card">
       <h3>Fidelity vs. prompt alignment</h3>
-      <p class="plot-sub">FLUX.1-dev, STEER with 4 replicas vs. a single chain across &lambda;; down and right is better. Error bars: standard error of the STEER &minus; No Swaps difference over 5 seeds.</p>
+      <p class="plot-sub">FLUX.1-dev, STEER with 4 replicas vs. a single chain across &lambda;; down and right is better.</p>
       <svg id="sd-plot" viewBox="0 0 420 445" role="img" aria-label="FID versus CLIP score on FLUX.1-dev for No Swaps and STEER with 4 replicas at lambda 0.90, 0.95 and 1.05"></svg>
       <div class="plot-legend">
         <span><i class="dash" style="border-color:var(--tsr)"></i>No Swaps</span>
@@ -1332,16 +1332,19 @@
   var SD_LAMBDAS = [0.90, 0.95, 1.05];
   var SD_BASE = '#c98686';
   var sdColor = function (l) { return lerpHex('#6e93c4', '#cf6f78', (l - 0.90) / 0.15); };
+  // Means with standard errors over 5 seeds (clipSe, fidSe), drawn as error bars on both methods.
   var SD = {
-    tsr:   { clip: [30.653, 30.667, 30.725], fid: [35.04, 33.94, 31.72] },
-    steer: { clip: [30.800, 30.797, 30.804], fid: [33.04, 32.23, 30.40] }
+    tsr:   { clip: [30.653, 30.667, 30.725], clipSe: [0.039, 0.038, 0.037],
+             fid: [35.04, 33.94, 31.72], fidSe: [0.44, 0.41, 0.37] },
+    steer: { clip: [30.800, 30.797, 30.804], clipSe: [0.020, 0.019, 0.017],
+             fid: [33.04, 32.23, 30.40], fidSe: [0.42, 0.40, 0.46] }
   };
-  // Standard error of the paired STEER − No Swaps difference over 5 seeds, drawn as error bars on STEER.
-  var SD_SE = { clip: [0.037, 0.032, 0.030], fid: [0.43, 0.40, 0.48],
-                dClip: [0.147, 0.130, 0.079], dFid: [-2.00, -1.71, -1.31], wins: ['5/5', '5/5', '4/5'] };
+  // Paired STEER − No Swaps difference ± its standard error over the same 5 seeds (hover text only).
+  var SD_DIFF = { clip: [0.147, 0.130, 0.079], clipSe: [0.037, 0.032, 0.030],
+                  fid: [-2.00, -1.71, -1.31], fidSe: [0.43, 0.40, 0.48], wins: ['5/5', '5/5', '4/5'] };
   var sd = axes(document.getElementById('sd-plot'), {
-    x: [30.63, 30.86], y: [29.5, 36],
-    xt: [30.65, 30.70, 30.75, 30.80, 30.85], yt: [30, 31, 32, 33, 34, 35, 36],
+    x: [30.60, 30.86], y: [29.5, 36],
+    xt: [30.60, 30.65, 30.70, 30.75, 30.80, 30.85], yt: [30, 31, 32, 33, 34, 35, 36],
     xf: function (v) { return v.toFixed(2); }, yf: function (v) { return v; },
     xl: 'CLIP score (\u2191 better)', yl: 'FID (\u2193 better)'
   });
@@ -1355,10 +1358,28 @@
   (function () {
     var g = sd.layer;
     var tip = function (name, m, k) {
-      return name + ', \u03bb ' + SD_LAMBDAS[k].toFixed(2) + ': CLIP ' + SD[m].clip[k].toFixed(3) + ', FID ' + SD[m].fid[k].toFixed(2);
+      var d = SD[m];
+      return name + ', \u03bb ' + SD_LAMBDAS[k].toFixed(2) + ': CLIP ' + d.clip[k].toFixed(3) + ' \u00b1 ' + d.clipSe[k].toFixed(3) +
+        ', FID ' + d.fid[k].toFixed(2) + ' \u00b1 ' + d.fidSe[k].toFixed(2) + ' (\u00b1 SE, 5 seeds)';
     };
+    // Standard-error bars for one method, coloured per point.
+    function seBars(m, color) {
+      var d = SD[m];
+      sdPts(m).forEach(function (p, k) {
+        var cap = 4;
+        var x0 = sd.sx(d.clip[k] - d.clipSe[k]), x1 = sd.sx(d.clip[k] + d.clipSe[k]);
+        var y0 = sd.sy(d.fid[k] - d.fidSe[k]), y1 = sd.sy(d.fid[k] + d.fidSe[k]);
+        var a = { stroke: color(k), 'stroke-width': 1.5 };
+        [[[x0, p[1]], [x1, p[1]]], [[p[0], y0], [p[0], y1]],
+         [[x0, p[1] - cap], [x0, p[1] + cap]], [[x1, p[1] - cap], [x1, p[1] + cap]],
+         [[p[0] - cap, y0], [p[0] + cap, y0]], [[p[0] - cap, y1], [p[0] + cap, y1]]].forEach(function (seg) {
+          path(g, seg, Object.assign({}, a));
+        });
+      });
+    }
     var base = sdPts('tsr'), pts = sdPts('steer');
     path(g, base, { stroke: SD_BASE, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    seBars('tsr', function () { return SD_BASE; });
     base.forEach(function (p, k) {
       var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 5, fill: SD_BASE, stroke: '#fff', 'stroke-width': 1.2 });
       el(c, 'title', {}, tip('No Swaps', 'tsr', k));
@@ -1367,23 +1388,12 @@
     for (var k = 0; k < pts.length - 1; k++) {
       path(g, [pts[k], pts[k + 1]], { stroke: sdColor((SD_LAMBDAS[k] + SD_LAMBDAS[k + 1]) / 2), 'stroke-width': 4 });
     }
-    // Standard-error bars (paired difference) on each STEER point.
-    pts.forEach(function (p, k) {
-      var c = SD.steer.clip[k], f = SD.steer.fid[k], cap = 4;
-      var x0 = sd.sx(c - SD_SE.clip[k]), x1 = sd.sx(c + SD_SE.clip[k]);
-      var y0 = sd.sy(f - SD_SE.fid[k]), y1 = sd.sy(f + SD_SE.fid[k]);
-      var a = { stroke: sdColor(SD_LAMBDAS[k]), 'stroke-width': 1.5 };
-      [[[x0, p[1]], [x1, p[1]]], [[p[0], y0], [p[0], y1]],
-       [[x0, p[1] - cap], [x0, p[1] + cap]], [[x1, p[1] - cap], [x1, p[1] + cap]],
-       [[p[0] - cap, y0], [p[0] + cap, y0]], [[p[0] - cap, y1], [p[0] + cap, y1]]].forEach(function (seg) {
-        path(g, seg, Object.assign({}, a));
-      });
-    });
+    seBars('steer', function (k) { return sdColor(SD_LAMBDAS[k]); });
     pts.forEach(function (p, k) {
       var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6, fill: sdColor(SD_LAMBDAS[k]), stroke: '#0b0b0b', 'stroke-width': 1 });
-      el(c, 'title', {}, tip('STEER', 'steer', k) + '; vs. No Swaps: \u0394CLIP +' + SD_SE.dClip[k].toFixed(3) + ' \u00b1 ' +
-        SD_SE.clip[k].toFixed(3) + ', \u0394FID ' + SD_SE.dFid[k].toFixed(2) + ' \u00b1 ' + SD_SE.fid[k].toFixed(2) +
-        ' (better on ' + SD_SE.wins[k] + ' seeds)');
+      el(c, 'title', {}, tip('STEER', 'steer', k) + '; paired difference vs. No Swaps: \u0394CLIP +' + SD_DIFF.clip[k].toFixed(3) +
+        ' \u00b1 ' + SD_DIFF.clipSe[k].toFixed(3) + ', \u0394FID ' + SD_DIFF.fid[k].toFixed(2) + ' \u00b1 ' + SD_DIFF.fidSe[k].toFixed(2) +
+        ' (STEER better on ' + SD_DIFF.wins[k] + ' seeds)');
     });
     // Label the sweep endpoints: λ 0.90 at the top of each curve, λ 1.05 at the bottom.
     [base, pts].forEach(function (c) {
