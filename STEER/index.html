@@ -382,7 +382,8 @@
     --steer: #3a3a3a;
     --grad: linear-gradient(90deg, var(--blue), var(--mauve) 50%, var(--red));
   }
-  .plot-img { display: block; width: 100%; height: auto; margin: auto 0; }
+  /* Replica-scaling card: STEER in the palette's blue (legend, stat, replica pills). */
+  .scaling-card { --steer: var(--blue); }
   .plot-hint { margin: auto 0 0; padding-top: 10px; font-size: 13px; color: var(--muted); text-align: center; }
   .plot-card svg .curve { cursor: pointer; transition: opacity 0.25s ease; }
   .plot-card svg .curve:focus { outline: none; }
@@ -883,7 +884,12 @@
     <div class="plot-card">
       <h3>Fidelity vs. prompt alignment</h3>
       <p class="plot-sub">FLUX.1-dev, STEER with 4 replicas vs. a single chain across &lambda;; down and right is better.</p>
-      <img class="plot-img" src="../images/flux_clip_fid.png" loading="lazy" alt="FID versus CLIP score on FLUX.1-dev: STEER with 4 replicas reaches higher CLIP score and lower FID than the single-chain baseline at lambda 0.90, 0.95 and 1.05">
+      <svg id="sd-plot" viewBox="0 0 420 445" role="img" aria-label="FID versus CLIP score on FLUX.1-dev for No Swaps and STEER with 4 replicas at lambda 0.90, 0.95 and 1.05"></svg>
+      <div class="plot-legend">
+        <span><i class="dash" style="border-color:var(--tsr)"></i>No Swaps</span>
+        <span><i style="border-color:var(--steer)"></i>STEER</span>
+        <span id="sd-lambda-legend"></span>
+      </div>
     </div>
 
     <div class="plot-card sample-card">
@@ -905,20 +911,20 @@
 
   <!-- ============ SINGLE PROMPT: No Swaps vs. Swaps samples ============ -->
   <p class="section-intro prompt-intro">
-    With the same prompt, replica exchange yields more diverse samples: more varied scenes,
-    more fine-grained detail, and fewer artifacts than sampling without swaps.
+    Replica exchange yields more diverse samples: more varied scenes, more fine-grained detail,
+    and fewer artifacts than sampling without swaps.
   </p>
   <div class="plot-card prompt-card">
     <div class="prompt-line" role="tablist" aria-label="Choose a prompt">
       <span>Prompt</span>
-      <button type="button" class="prompt-tab active" role="tab" aria-selected="true" aria-controls="prompt-grid-train" data-grid="prompt-grid-train">&ldquo;A man riding a bicycle past a train.&rdquo;</button>
-      <button type="button" class="prompt-tab" role="tab" aria-selected="false" aria-controls="prompt-grid-teddy_duck" data-grid="prompt-grid-teddy_duck">&ldquo;Teddy bear and ornamental duck sitting on a wooden deck.&rdquo;</button>
+      <button type="button" class="prompt-tab active" role="tab" aria-selected="true" aria-controls="prompt-grid-0532_family_green_sofa" data-grid="prompt-grid-0532_family_green_sofa">&ldquo;A father, daughter and infant sitting on a green sofa.&rdquo;</button>
+      <button type="button" class="prompt-tab" role="tab" aria-selected="false" aria-controls="prompt-grid-0345_spaghetti_broccoli_pop" data-grid="prompt-grid-0345_spaghetti_broccoli_pop">&ldquo;A plate with spaghetti and broccoli and can of pop.&rdquo;</button>
     </div>
-    <div class="sd-grid prompt-grid" id="prompt-grid-train" role="tabpanel">
+    <div class="sd-grid prompt-grid" id="prompt-grid-0532_family_green_sofa" role="tabpanel">
       <div class="sd-label">No Swaps</div>
       <div class="sd-label steer">Swaps</div>
     </div>
-    <div class="sd-grid prompt-grid" id="prompt-grid-teddy_duck" role="tabpanel" hidden>
+    <div class="sd-grid prompt-grid" id="prompt-grid-0345_spaghetti_broccoli_pop" role="tabpanel" hidden>
       <div class="sd-label">No Swaps</div>
       <div class="sd-label steer">Swaps</div>
     </div>
@@ -1231,31 +1237,31 @@
   slider.addEventListener('input', render);
   render();
 
-  // Single prompt: No Swaps / Swaps samples for one prompt across seeds.
-  // Images live in images/flux_single_prompt{,_web}/<dir>/<method>/.
+  // Single prompt: No Swaps / Swaps samples for one prompt across seeds (FLUX.1-dev, λ 0.95;
+  // both methods share each seed). Full-resolution PNGs live in images/flux_diversity/<dir>/,
+  // 768px web JPEGs in images/flux_diversity_web/<dir>/, named <method>_seed<N>.
   [
-    { dir: 'train', prompt: 'A man riding a bicycle past a train.', seeds: {
-      tsr:   ['seed_4', 'seed_9', 'seed_21', 'seed_29'],
-      steer: ['seed_2', 'seed_18', 'seed_25', 'seed_28'] } },
-    { dir: 'teddy_duck', prompt: 'Teddy bear and ornamental duck sitting on a wooden deck.', seeds: {
-      tsr:   ['seed_0', 'seed_50', 'seed_100', 'seed_200'],
-      steer: ['seed_0', 'seed_50', 'seed_100', 'seed_200'] } }
+    { dir: '0532_family_green_sofa', prompt: 'A father, daughter and infant sitting on a green sofa.',
+      seeds: [0, 50, 100, 150] },
+    { dir: '0345_spaghetti_broccoli_pop', prompt: 'A plate with spaghetti and broccoli and can of pop.',
+      seeds: [0, 100, 150, 200] }
   ].forEach(function (P) {
-    var PROMPT = P.prompt, SEEDS = P.seeds;
+    var PROMPT = P.prompt;
     var pg = document.getElementById('prompt-grid-' + P.dir);
     [{ method: 'tsr', label: 'No Swaps', after: pg.children[0] },
      { method: 'steer', label: 'Swaps', after: pg.children[1] }].forEach(function (r) {
       var ref = r.after.nextSibling;
-      SEEDS[r.method].forEach(function (s) {
+      P.seeds.forEach(function (seed) {
+        var s = r.method + '_seed' + seed;
         var a = document.createElement('a');
-        a.href = '../images/flux_single_prompt/' + P.dir + '/' + r.method + '/' + s + '.png';
+        a.href = '../images/flux_diversity/' + P.dir + '/' + s + '.png';
         a.target = '_blank';
         a.rel = 'noopener';
         a.title = 'Open full resolution';
         if (r.method === 'steer') a.className = 'steer';
         var img = document.createElement('img');
-        img.src = '../images/flux_single_prompt_web/' + P.dir + '/' + r.method + '/' + s + '.jpg';
-        img.alt = r.label + ' sample, ' + s.replace('_', ' ') + ': ' + PROMPT;
+        img.src = '../images/flux_diversity_web/' + P.dir + '/' + s + '.jpg';
+        img.alt = r.label + ' sample, seed ' + seed + ': ' + PROMPT;
         img.loading = 'lazy';
         a.appendChild(img);
         pg.insertBefore(a, ref);
@@ -1280,7 +1286,6 @@
 <script>
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
-  var GRAY = '#9a9a9a';
 
   function el(parent, tag, attrs, text) {
     var e = document.createElementNS(NS, tag);
@@ -1325,12 +1330,62 @@
     return 'rgb(' + pa.map(function (v, i) { return Math.round(v + (pb[i] - v) * t); }).join(',') + ')';
   }
 
+  /* ---------------- Images: FLUX.1-dev FID vs. CLIP score ---------------- */
+  // STEER with 4 replicas vs. a single chain (No Swaps), ordered λ 0.90 -> 1.05.
+  // Palette of the revised paper figures (see .sd-layout in the CSS).
+  var SD_LAMBDAS = [0.90, 0.95, 1.05];
+  var SD_BASE = '#c98686';
+  var sdColor = function (l) { return lerpHex('#6e93c4', '#cf6f78', (l - 0.90) / 0.15); };
+  var SD = {
+    tsr:   { clip: [30.653, 30.667, 30.725], fid: [35.04, 33.94, 31.72] },
+    steer: { clip: [30.800, 30.797, 30.804], fid: [33.04, 32.23, 30.40] }
+  };
+  var sd = axes(document.getElementById('sd-plot'), {
+    x: [30.63, 30.83], y: [29.5, 36],
+    xt: [30.65, 30.70, 30.75, 30.80], yt: [30, 31, 32, 33, 34, 35, 36],
+    xf: function (v) { return v.toFixed(2); }, yf: function (v) { return v; },
+    xl: 'CLIP score (\u2191 better)', yl: 'FID (\u2193 better)'
+  });
+  var sdPts = function (m) {
+    return SD[m].clip.map(function (c, i) { return [sd.sx(c), sd.sy(SD[m].fid[i])]; });
+  };
+  document.getElementById('sd-lambda-legend').innerHTML = SD_LAMBDAS.map(function (l) {
+    return '<i class="dot" style="background:' + sdColor(l) + '"></i>';
+  }).join('') + '&nbsp;&lambda; 0.90 &rarr; 1.05';
+
+  (function () {
+    var g = sd.layer;
+    var tip = function (name, m, k) {
+      return name + ', \u03bb ' + SD_LAMBDAS[k].toFixed(2) + ': CLIP ' + SD[m].clip[k].toFixed(3) + ', FID ' + SD[m].fid[k].toFixed(2);
+    };
+    var base = sdPts('tsr'), pts = sdPts('steer');
+    path(g, base, { stroke: SD_BASE, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+    base.forEach(function (p, k) {
+      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 5, fill: SD_BASE, stroke: '#fff', 'stroke-width': 1.2 });
+      el(c, 'title', {}, tip('No Swaps', 'tsr', k));
+    });
+    // STEER line takes the λ colour of each segment, as in the paper figure.
+    for (var k = 0; k < pts.length - 1; k++) {
+      path(g, [pts[k], pts[k + 1]], { stroke: sdColor((SD_LAMBDAS[k] + SD_LAMBDAS[k + 1]) / 2), 'stroke-width': 4 });
+    }
+    pts.forEach(function (p, k) {
+      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6, fill: sdColor(SD_LAMBDAS[k]), stroke: '#0b0b0b', 'stroke-width': 1 });
+      el(c, 'title', {}, tip('STEER', 'steer', k));
+    });
+    // Label the sweep endpoints: λ 0.90 at the top of each curve, λ 1.05 at the bottom.
+    [base, pts].forEach(function (c) {
+      var first = c[0], last = c[c.length - 1];
+      el(g, 'text', { class: 'pt-label', x: first[0] + 11, y: first[1] + 4.5 }, '\u03bb 0.90');
+      el(g, 'text', { class: 'pt-label', x: last[0] + 11, y: last[1] + 4.5 }, '\u03bb 1.05');
+    });
+  })();
+
   /* ---------------- Protein backbone generation: FID vs. designability ---------------- */
   // FoldingDiff, STEER with 4 replicas vs. a single chain at the same NFE. Values are means
   // with error bars (designability in %, ProtFID in units of 10^6), ordered λ 0.5 -> 0.9.
   var P_LAMBDAS = [0.5, 0.6, 0.7, 0.8, 0.9];
-  // Revised-figure palette (see .protein-row in the CSS): baseline rose, STEER dark, λ blue -> red.
-  var P_BASE = '#c98686', P_STEER = '#3a3a3a', P_BLUE = '#6e93c4', P_RED = '#cf6f78';
+  // Revised-figure palette (see .protein-row in the CSS): baseline rose, λ blue -> red; STEER is blue in the scaling plot.
+  var P_BASE = '#c98686', P_BLUE = '#6e93c4', P_RED = '#cf6f78';
   var pColor = function (l) { return lerpHex(P_BLUE, P_RED, (l - 0.5) / 0.4); };
   var PROT = {
     tsr:   { des: [36.316, 33.895, 31.614, 28.175, 23.965], desErr: [0.487, 0.667, 0.648, 0.644, 0.307],
@@ -1428,9 +1483,9 @@
     var pts = SC.steer.map(function (k, i) { return [sc.sx(i), sc.sy(k / SC_N[i] * 100)]; });
     // Shade STEER's gain over No Swaps.
     el(g, 'path', { d: pts.concat(base.slice().reverse()).map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('') + 'Z',
-                    fill: P_STEER, opacity: 0.08 });
+                    fill: P_BLUE, opacity: 0.12 });
     path(g, base, { stroke: P_BASE, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
-    path(g, pts, { stroke: P_STEER, 'stroke-width': 3.5 });
+    path(g, pts, { stroke: P_BLUE, 'stroke-width': 3.5 });
     var tip = function (name, m, i) {
       var ci = wilson(SC[m][i], SC_N[i]);
       return name + ', ' + SC_BINS[i] + ' residues, ' + SC_REPS[i] + ' replicas: ' + SC[m][i] + '/' + SC_N[i] +
@@ -1441,7 +1496,7 @@
       el(c, 'title', {}, tip('No Swaps', 'tsr', i));
     });
     pts.forEach(function (p, i) {
-      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6.5, fill: P_STEER, stroke: '#fff', 'stroke-width': 1.5 });
+      var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6.5, fill: P_BLUE, stroke: '#fff', 'stroke-width': 1.5 });
       el(c, 'title', {}, tip('STEER', 'steer', i));
     });
     // Replica budget under each length bin: a red pill per bin, widening with the count, plus a row label.
@@ -1457,12 +1512,13 @@
   /* ---------------- Point maze: success rate vs. number of particles ---------------- */
   // x is plotted in log2(N) since N doubles at each step. Listed in legend order; STEER drawn last (on top).
   var MAZE_N = [2, 4, 8, 16];
+  // Colours match the revised paper figure: STEER bright blue, No Swaps (TSR) pale red.
   var MAZE = [
-    { name: 'STEER (Ours)', color: '#b5524a', mean: [47.0, 77.5, 89.5, 99.0], std: [4.138236, 3.622844, 2.150581, 0.612372] },
-    { name: 'BFS',          color: '#7e9a6b', mean: [49.5, 64.0, 84.0, 94.5], std: [3.391165, 6.0, 1.695582, 1.224745] }, // tau = 0.005
-    { name: 'CNS',          color: '#6f97b3', mean: [34.0, 47.5, 68.0, 87.0], std: [1.816590, 3.391165, 2.167948, 1.923539] },
-    { name: 'CREPE',        color: '#a587bb', mean: [35.5, 54.5, 71.0, 80.5], std: [1.658312, 3.824265, 4.227884, 1.224745] },
-    { name: 'No Swaps',     color: GRAY,      mean: [36.0, 52.0, 54.0, 72.5], std: [3.435113, 2.280351, 3.435113, 3.391165], dash: true }
+    { name: 'STEER (Ours)', color: '#1b5fae', mean: [47.0, 77.5, 89.5, 99.0], std: [4.138236, 3.622844, 2.150581, 0.612372] },
+    { name: 'BFS',          color: '#96ad85', mean: [49.5, 64.0, 84.0, 94.5], std: [3.391165, 6.0, 1.695582, 1.224745] }, // tau = 0.005
+    { name: 'CNS',          color: '#97b3c6', mean: [34.0, 47.5, 68.0, 87.0], std: [1.816590, 3.391165, 2.167948, 1.923539] },
+    { name: 'CREPE',        color: '#c3a6d1', mean: [35.5, 54.5, 71.0, 80.5], std: [1.658312, 3.824265, 4.227884, 1.224745] },
+    { name: 'No Swaps',     color: '#c98686', mean: [36.0, 52.0, 54.0, 72.5], std: [3.435113, 2.280351, 3.435113, 3.391165], dash: true }
   ];
   var mz = axes(document.getElementById('maze-plot'), {
     W: 430, H: 340, L: 54,
