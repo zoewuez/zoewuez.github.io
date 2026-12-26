@@ -537,6 +537,7 @@
   .plot-card svg .bar-val.steer { fill: var(--steer); }
   .plot-card svg .bar-name { fill: var(--text); font-size: 14px; font-weight: 600; }
   .plot-card svg .bar-name.steer { fill: var(--steer); font-weight: 700; }
+  .plot-card svg .bar-nfe { fill: var(--muted); font-size: 11.5px; }
 
   .robo-tabs {
     justify-content: center;
@@ -713,7 +714,7 @@
 
 <!-- ============ FRAMEWORK ANIMATION ============ -->
 <section class="framework-band">
-  <video src="../images/hero_animation.mp4" controls autoplay muted loop playsinline preload="auto" aria-label="Animation: diffusion chains branch from a shared starting point and exchange samples as they move toward diverse low-temperature modes"></video>
+  <video src="../images/steer_overview.mp4" poster="../images/steer_overview_poster.jpg" controls autoplay muted loop playsinline preload="auto" aria-label="Overview video of STEER: how replica exchange works, its fidelity and diversity on FLUX.1-dev and FoldingDiff, sample comparisons, point-maze planning success, and Robomimic success rates"></video>
 </section>
 
 <div class="band-cream">
@@ -883,7 +884,7 @@
   <div class="sd-layout">
     <div class="plot-card">
       <h3>Fidelity vs. prompt alignment</h3>
-      <p class="plot-sub">FLUX.1-dev, STEER with 4 replicas vs. a single chain across &lambda;; down and right is better.</p>
+      <p class="plot-sub">FLUX.1-dev, STEER with 4 replicas vs. a single chain across &lambda;; down and right is better. Error bars: standard error of the STEER &minus; No Swaps difference over 5 seeds.</p>
       <svg id="sd-plot" viewBox="0 0 420 445" role="img" aria-label="FID versus CLIP score on FLUX.1-dev for No Swaps and STEER with 4 replicas at lambda 0.90, 0.95 and 1.05"></svg>
       <div class="plot-legend">
         <span><i class="dash" style="border-color:var(--tsr)"></i>No Swaps</span>
@@ -917,14 +918,9 @@
   <div class="plot-card prompt-card">
     <div class="prompt-line" role="tablist" aria-label="Choose a prompt">
       <span>Prompt</span>
-      <button type="button" class="prompt-tab active" role="tab" aria-selected="true" aria-controls="prompt-grid-0532_family_green_sofa" data-grid="prompt-grid-0532_family_green_sofa">&ldquo;A father, daughter and infant sitting on a green sofa.&rdquo;</button>
-      <button type="button" class="prompt-tab" role="tab" aria-selected="false" aria-controls="prompt-grid-0345_spaghetti_broccoli_pop" data-grid="prompt-grid-0345_spaghetti_broccoli_pop">&ldquo;A plate with spaghetti and broccoli and can of pop.&rdquo;</button>
+      <button type="button" class="prompt-tab active" role="tab" aria-selected="true" aria-controls="prompt-grid-0345_spaghetti_broccoli_pop" data-grid="prompt-grid-0345_spaghetti_broccoli_pop">&ldquo;A plate with spaghetti and broccoli and can of pop.&rdquo;</button>
     </div>
-    <div class="sd-grid prompt-grid" id="prompt-grid-0532_family_green_sofa" role="tabpanel">
-      <div class="sd-label">No Swaps</div>
-      <div class="sd-label steer">Swaps</div>
-    </div>
-    <div class="sd-grid prompt-grid" id="prompt-grid-0345_spaghetti_broccoli_pop" role="tabpanel" hidden>
+    <div class="sd-grid prompt-grid" id="prompt-grid-0345_spaghetti_broccoli_pop" role="tabpanel">
       <div class="sd-label">No Swaps</div>
       <div class="sd-label steer">Swaps</div>
     </div>
@@ -1022,14 +1018,14 @@
   <h3 class="sub-title">STEER improves imitation learning success without any verifier or reward signal</h3>
   <p class="section-intro">
     On Robomimic manipulation tasks, STEER samples actions from the same diffusion policy using only its
-    learned score, with no reward or success check, and matches or raises success rates over the baseline
-    and other tempering methods.
+    learned score, with no reward or success check, and achieves the highest success rate on every task,
+    ahead of No Swaps at the same NFE and of CREPE, SMC and FKC.
   </p>
   <div class="ticks robo-tabs" id="robo-tabs" role="tablist" aria-label="Robomimic task"></div>
   <div class="robo-row">
   <div class="plot-card robo-card">
     <h3>Success rate on <span id="robo-bar-task">Square</span></h3>
-    <p class="plot-sub">Mean &plusmn; std; axis zoomed per task.</p>
+    <p class="plot-sub">Mean &plusmn; error over seeds; NFE under each method; axis zoomed per task.</p>
     <svg id="robo-bars" class="robo-bars" viewBox="0 0 440 250" role="img"></svg>
   </div>
   <div class="maze-grid robo-grid">
@@ -1049,16 +1045,17 @@
       var TASKS = [
         { name: 'Square',    dir: 'square',    steer: '1_steer_seed50_ep13_success.mp4',   base: '2_baseline_seed50_ep13_fail.mp4' },
         { name: 'Tool Hang', dir: 'tool_hang', steer: '1_steer_seed150_ep00_success.mp4',  base: '2_baseline_seed150_ep00_fail.mp4' },
-        { name: 'Can',       dir: 'can',       steer: '1_steer_seed100_ep02_success.mp4',  base: '2_baseline_seed100_ep02_success.mp4' },
-        { name: 'Lift',      dir: 'lift',      steer: '1_steer_seed50_ep00_success.mp4',   base: '2_baseline_seed50_ep00_success.mp4', y0: 95 }
+        { name: 'Can',       dir: 'can',       steer: '1_steer_seed100_ep02_success.mp4',  base: '2_baseline_seed100_ep02_success.mp4' }
       ];
-      // Success rate (%), mean and std per task, in TASKS order.
+      // Success rate (%), mean ± error per task in TASKS order (Square, Tool Hang, Can), from the paper's table.
+      // No Swaps is TSR; nfe is the number of function evaluations per action.
       var RESULTS = [
-        { name: 'Baseline', m: [86.0, 43.2, 52.8, 99.2], s: [1.8, 2.4, 3.2, 0.5] },
-        { name: 'CREPE',    m: [85.2, 46.0, 50.8, 99.2], s: [2.9, 2.2, 2.3, 0.4] },
-        { name: 'CNS',      m: [84.8, 42.0, 50.4, 99.6], s: [3.0, 3.8, 3.3, 0.4] },
-        { name: 'No Swaps', m: [86.4, 44.0, 50.8, 99.2], s: [2.8, 3.0, 2.9, 0.5] },
-        { name: 'STEER',    m: [89.6, 46.4, 54.0, 99.2], s: [2.3, 2.9, 3.0, 0.5], steer: true }
+        { name: 'No Swaps', nfe: 100, m: [80.8, 39.6, 58.4], s: [1.7, 0.7, 3.1] },
+        { name: 'No Swaps', nfe: 400, m: [80.8, 41.2, 58.8], s: [1.6, 2.6, 2.2] },
+        { name: 'CREPE',    nfe: 338, m: [76.0, 39.2, 53.2], s: [1.4, 4.5, 3.4] },
+        { name: 'SMC',      nfe: 384, m: [81.6, 36.8, 51.6], s: [3.7, 2.2, 2.4] },
+        { name: 'FKC',      nfe: 384, m: [78.4, 36.8, 54.0], s: [5.3, 4.3, 2.1] },
+        { name: 'STEER',    nfe: 400, m: [83.2, 42.8, 60.8], s: [2.0, 4.3, 2.9], steer: true }
       ];
       // Bar chart for the selected task. The y-axis starts near the lowest error bar (not at 0),
       // since every method is within a few points of the others; value labels carry the exact numbers.
@@ -1074,7 +1071,7 @@
       }
       function drawBars(i) {
         while (bars.firstChild) bars.removeChild(bars.firstChild);
-        var W = 440, H = 250, L = 48, R = 8, T = 22, B = 30;
+        var W = 440, H = 250, L = 48, R = 8, T = 22, B = 42;
         var lo = Math.min.apply(null, RESULTS.map(function (r) { return r.m[i] - r.s[i]; }));
         if (TASKS[i].y0 != null) lo = Math.min(lo, TASKS[i].y0);
         var hi = Math.max.apply(null, RESULTS.map(function (r) { return r.m[i] + r.s[i]; }));
@@ -1094,18 +1091,19 @@
           var fill = r.steer ? '#b5524a' : '#cfcac4';
           var rect = sv(bars, 'rect', { class: 'bar', x: cx - bw / 2, y: top, width: bw, height: H - B - top, rx: 4, fill: fill });
           rect.style.animationDelay = (k * 0.05) + 's';
-          sv(rect, 'title', {}, r.name + ', ' + TASKS[i].name + ': ' + r.m[i].toFixed(1) + '% \u00b1 ' + r.s[i].toFixed(1));
+          sv(rect, 'title', {}, r.name + ' (' + r.nfe + ' NFE), ' + TASKS[i].name + ': ' + r.m[i].toFixed(1) + '% \u00b1 ' + r.s[i].toFixed(1));
           var ea = sy(Math.min(100, r.m[i] + r.s[i])), eb = sy(r.m[i] - r.s[i]);
           var ec = r.steer ? '#7a2f29' : '#6f6a64';
           sv(bars, 'line', { x1: cx, x2: cx, y1: ea, y2: eb, stroke: ec, 'stroke-width': 1.5 });
           sv(bars, 'line', { x1: cx - 6, x2: cx + 6, y1: ea, y2: ea, stroke: ec, 'stroke-width': 1.5 });
           sv(bars, 'line', { x1: cx - 6, x2: cx + 6, y1: eb, y2: eb, stroke: ec, 'stroke-width': 1.5 });
           sv(bars, 'text', { class: 'bar-val' + (r.steer ? ' steer' : ''), x: cx, y: ea - 7, 'text-anchor': 'middle' }, r.m[i].toFixed(1));
-          sv(bars, 'text', { class: 'bar-name' + (r.steer ? ' steer' : ''), x: cx, y: H - B + 19, 'text-anchor': 'middle' }, r.name);
+          sv(bars, 'text', { class: 'bar-name' + (r.steer ? ' steer' : ''), x: cx, y: H - B + 18, 'text-anchor': 'middle' }, r.name);
+          sv(bars, 'text', { class: 'bar-nfe', x: cx, y: H - B + 34, 'text-anchor': 'middle' }, r.nfe + ' NFE');
         });
         barTask.textContent = TASKS[i].name;
         bars.setAttribute('aria-label', 'Robomimic ' + TASKS[i].name + ' success rate: ' +
-          RESULTS.map(function (r) { return r.name + ' ' + r.m[i].toFixed(1) + '%'; }).join(', '));
+          RESULTS.map(function (r) { return r.name + ' (' + r.nfe + ' NFE) ' + r.m[i].toFixed(1) + '%'; }).join(', '));
       }
       var tabs = document.getElementById('robo-tabs');
       var vs = document.getElementById('robo-steer'), vb = document.getElementById('robo-base');
@@ -1241,8 +1239,6 @@
   // both methods share each seed). Full-resolution PNGs live in images/flux_diversity/<dir>/,
   // 768px web JPEGs in images/flux_diversity_web/<dir>/, named <method>_seed<N>.
   [
-    { dir: '0532_family_green_sofa', prompt: 'A father, daughter and infant sitting on a green sofa.',
-      seeds: [0, 50, 100, 150] },
     { dir: '0345_spaghetti_broccoli_pop', prompt: 'A plate with spaghetti and broccoli and can of pop.',
       seeds: [0, 100, 150, 200] }
   ].forEach(function (P) {
@@ -1340,9 +1336,12 @@
     tsr:   { clip: [30.653, 30.667, 30.725], fid: [35.04, 33.94, 31.72] },
     steer: { clip: [30.800, 30.797, 30.804], fid: [33.04, 32.23, 30.40] }
   };
+  // Standard error of the paired STEER − No Swaps difference over 5 seeds, drawn as error bars on STEER.
+  var SD_SE = { clip: [0.037, 0.032, 0.030], fid: [0.43, 0.40, 0.48],
+                dClip: [0.147, 0.130, 0.079], dFid: [-2.00, -1.71, -1.31], wins: ['5/5', '5/5', '4/5'] };
   var sd = axes(document.getElementById('sd-plot'), {
-    x: [30.63, 30.83], y: [29.5, 36],
-    xt: [30.65, 30.70, 30.75, 30.80], yt: [30, 31, 32, 33, 34, 35, 36],
+    x: [30.63, 30.86], y: [29.5, 36],
+    xt: [30.65, 30.70, 30.75, 30.80, 30.85], yt: [30, 31, 32, 33, 34, 35, 36],
     xf: function (v) { return v.toFixed(2); }, yf: function (v) { return v; },
     xl: 'CLIP score (\u2191 better)', yl: 'FID (\u2193 better)'
   });
@@ -1368,9 +1367,23 @@
     for (var k = 0; k < pts.length - 1; k++) {
       path(g, [pts[k], pts[k + 1]], { stroke: sdColor((SD_LAMBDAS[k] + SD_LAMBDAS[k + 1]) / 2), 'stroke-width': 4 });
     }
+    // Standard-error bars (paired difference) on each STEER point.
+    pts.forEach(function (p, k) {
+      var c = SD.steer.clip[k], f = SD.steer.fid[k], cap = 4;
+      var x0 = sd.sx(c - SD_SE.clip[k]), x1 = sd.sx(c + SD_SE.clip[k]);
+      var y0 = sd.sy(f - SD_SE.fid[k]), y1 = sd.sy(f + SD_SE.fid[k]);
+      var a = { stroke: sdColor(SD_LAMBDAS[k]), 'stroke-width': 1.5 };
+      [[[x0, p[1]], [x1, p[1]]], [[p[0], y0], [p[0], y1]],
+       [[x0, p[1] - cap], [x0, p[1] + cap]], [[x1, p[1] - cap], [x1, p[1] + cap]],
+       [[p[0] - cap, y0], [p[0] + cap, y0]], [[p[0] - cap, y1], [p[0] + cap, y1]]].forEach(function (seg) {
+        path(g, seg, Object.assign({}, a));
+      });
+    });
     pts.forEach(function (p, k) {
       var c = el(g, 'circle', { cx: p[0], cy: p[1], r: 6, fill: sdColor(SD_LAMBDAS[k]), stroke: '#0b0b0b', 'stroke-width': 1 });
-      el(c, 'title', {}, tip('STEER', 'steer', k));
+      el(c, 'title', {}, tip('STEER', 'steer', k) + '; vs. No Swaps: \u0394CLIP +' + SD_SE.dClip[k].toFixed(3) + ' \u00b1 ' +
+        SD_SE.clip[k].toFixed(3) + ', \u0394FID ' + SD_SE.dFid[k].toFixed(2) + ' \u00b1 ' + SD_SE.fid[k].toFixed(2) +
+        ' (better on ' + SD_SE.wins[k] + ' seeds)');
     });
     // Label the sweep endpoints: λ 0.90 at the top of each curve, λ 1.05 at the bottom.
     [base, pts].forEach(function (c) {
